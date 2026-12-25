@@ -22,7 +22,7 @@ The editor was compared with pictures of the unchanged original, drawn natively.
 ## Sound
 
 All 398 effects were compared with the unchanged original, built natively for ARM: 7 settings (the defaults, all parameters at 0,
-0.25, 0.5, 0.75 and 1, and a mix) at 44.1 and 96 kHz, 5572 renders of a second. 5129 are identical to the bit, and 48 differ by
+0.25, 0.5, 0.75 and 1, and a mix) at 44.1 and 96 kHz, 5572 renders of a second. 5119 are identical to the bit, and 49 differ by
 more than -100 dB, in 9 effects:
 
 - Noise, DubSub, VoiceOfTheStarship and Ditherbox: their noise generators overflow signed integers, which C++ doesn't define, so
@@ -32,7 +32,10 @@ more than -100 dB, in 9 effects:
 - CloudCoat, Pressure5, Isolator2 and Capacitor: another maths library, and very small numbers are not rounded to zero
 - kChamberAR: a compressor in its feedback amplifies rounding
 
-Against the original built with the same maths library and the same rules, all renders are the same or differ by less than
+This is the module built on Linux. Built on a Mac, 5129 are identical and 48 differ in the same effects, because the compiler
+calculates the constant `sin(4)` with the maths library of the machine it runs on, and the last bit is another one.
+
+Against the original built with the same maths library, constants and rules, all renders are the same or differ by less than
 -120 dB.
 
 ## What was changed
