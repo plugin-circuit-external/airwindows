@@ -444,17 +444,19 @@ void AWConsolidatedAudioProcessor::setStateInformation(const void *data, int siz
                 setAWProcessorTo(AirwinRegistry::nameToIndex.at(effectName.toStdString()), true);
             }
 
+            // The effects can't take a value like nan: some crash, some never return
+            auto setParam = [&](juce::AudioProcessorParameter *p, const juce::String &nm, double def) {
+                auto f = xmlState->getDoubleAttribute(nm, def);
+                p->setValueNotifyingHost(std::isfinite(f) ? (float)f : p->getDefaultValue());
+            };
+
             for (int i = 0; i < nAWParams; ++i)
             {
-                juce::String nm = juce::String("awp_") + std::to_string(i);
-                auto f = xmlState->getDoubleAttribute(nm);
-                fxParams[i]->setValueNotifyingHost(f);
+                setParam(fxParams[i], juce::String("awp_") + std::to_string(i), 0.0);
             }
 
-            auto il = xmlState->getDoubleAttribute("inlev", CubicDBParam::defaultVal);
-            inLev->setValueNotifyingHost(il);
-            auto ol = xmlState->getDoubleAttribute("outlev", CubicDBParam::defaultVal);
-            outLev->setValueNotifyingHost(ol);
+            setParam(inLev, "inlev", CubicDBParam::defaultVal);
+            setParam(outLev, "outlev", CubicDBParam::defaultVal);
         }
 
 #if USE_JUCE_PROGRAMS

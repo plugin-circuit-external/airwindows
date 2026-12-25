@@ -40,7 +40,7 @@ struct App
     wclap_juce::FileSync settings { getSettingsFolder() }, favorites { getFavoritesFolder() };
     bool filesReceived = false, userChangedFiles = false;
 
-    std::string effect;         // what the module has, as far as we know
+    uint32_t numResetsSeen = 0; // the processor's numResetsFromUI that the module knows, or that a state made obsolete
     uint32_t numChoices = 0;
 
     int lastWidth = 0, lastHeight = 0;
@@ -92,13 +92,12 @@ void sendFiles()
     app->favorites.sendChanges (sender (kFavorites), 1 << 20);
 }
 
-/** Before the bridge sends the new effect's values. */
+/** Before the bridge sends the new effect's values. Also if the user has chosen the same effect again: that clears its memory. */
 void sendEffect()
 {
-    if (const auto& now = getEffect (*app->processor); now != app->effect)
+    if (const auto now = app->processor->numResetsFromUI; std::exchange (app->numResetsSeen, now) != now)
     {
-        app->effect = now;
-        const auto frame = write ({ ++app->numChoices, now });
+        const auto frame = write ({ ++app->numChoices, getEffect (*app->processor) });
         app->bridge->sendPluginFrame (kEffect, frame.data(), frame.size());
     }
 }
@@ -161,8 +160,7 @@ EMSCRIPTEN_KEEPALIVE int wclap_ui_init (double pixelRatio)
     app->processor = std::make_unique<AWConsolidatedAudioProcessor>();
     app->bridge = std::make_unique<juce::webclap::ProcessorBridge> (*app->processor, sendToHost);
     app->bridge->onPluginFrame = receiveFrame;
-    app->bridge->onRemoteState = [] { app->effect = getEffect (*app->processor); };
-    app->effect = getEffect (*app->processor);
+    app->bridge->onRemoteState = [] { app->numResetsSeen = app->processor->numResetsFromUI; };
     app->bridge->sendHello();
     return 1;
 }

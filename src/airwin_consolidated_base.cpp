@@ -17,6 +17,8 @@ bool string2float(const char *txt, float &f)
 {
     try {
         float v = std::stof(txt);
+        if (!std::isfinite(v)) // it also reads "nan" and "inf"
+            return false;
         f = v;
         return true;
     }
@@ -40,7 +42,10 @@ bool string2dBNorm(const char *txt, float &f)
         // float2string ((float)(20.0 * log10 (value)), t, num);
         // so db = 20 log10(v)
         // v = 10^(db/20);
-        f = std::pow(10, v/20);
+        v = std::pow(10, v/20);
+        if (!std::isfinite(v))
+            return false;
+        f = v;
         return true;
     }
     catch (const std::exception &e)

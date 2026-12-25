@@ -32,6 +32,9 @@ more than -100 dB, in 9 effects:
 - CloudCoat, Pressure5, Isolator2 and Capacitor: another maths library, and very small numbers are not rounded to zero
 - kChamberAR: a compressor in its feedback amplifies rounding
 
+With other settings Recurve (-38 dB), kPlateB (-50 dB), kCathedral (-73 dB) and kPlateD (-80 dB) differ, too: another maths library,
+and the constant `sin(4)`, see below.
+
 This is the module built on Linux. Built on a Mac, 5129 are identical and 48 differ in the same effects, because the compiler
 calculates the constant `sin(4)` with the maths library of the machine it runs on, and the last bit is another one.
 
@@ -43,6 +46,9 @@ Against the original built with the same maths library, constants and rules, all
 - `AWConsolidatedProcessor`: with `AWCONSOLIDATED_HEADLESS` it has no editor. A new effect is made and the old one deleted on the
   main thread, and the audio thread only takes it over. The original did this in `processBlock`, or replaced the effect while it
   was playing when a state was loaded. A text of the host that is no number no longer throws an exception.
+  A value in a state that isn't finite (`nan`, `inf`) becomes the default: some effects crash or never return with `nan`.
+  It counts the choices of an effect, so that choosing the current one again reaches the module and clears its memory.
+- `airwin_consolidated_base.cpp`: `nan` and `inf` as text are no numbers.
 - `AWConsolidatedEditor`: Return in the search without a match read the first entry of an empty list.
 - `airwin_consolidated_base.h`: the effects start with cleared memory. Some of them don't initialise all their members.
 - `ConsoleXBuss` and `ConsoleXChannel`: `double` instead of `long double`, which is the same with Apple's and Microsoft's compilers.
@@ -55,5 +61,6 @@ Against the original built with the same maths library, constants and rules, all
 - As in the original, a search that was left without a choice is not selected the next time: delete the old text first.
 - Screen readers can't read the editor, it is a canvas.
 - The input is always stereo.
+- As in the original, audio that isn't finite can stop some effects for good: StudioTan, DeRez, NotJustAnotherCD and others.
 
 Not tested: the page in a native host, long sessions, touch.

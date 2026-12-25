@@ -87,6 +87,7 @@ class AWConsolidatedAudioProcessor : public juce::AudioProcessor,
     // Call this from the UI thread only
     void pushResetTypeFromUI(int32_t index)
     {
+        ++numResetsFromUI;
         auto &rg = AirwinRegistry::registry[index];
         {
             LOCK(displayProcessorMutex);
@@ -102,6 +103,7 @@ class AWConsolidatedAudioProcessor : public juce::AudioProcessor,
         updateHostDisplay(juce::AudioProcessor::ChangeDetails().withProgramChanged(true));
 #endif
     }
+    uint32_t numResetsFromUI{0}; // choosing the current effect again counts, too
     void setupParamDisplaysFromDisplayProcessor(int index);
 
     std::atomic<bool> refreshUI{false},
@@ -182,7 +184,7 @@ class AWConsolidatedAudioProcessor : public juce::AudioProcessor,
         float getValueForText(const juce::String &vj) const override
         {
             auto v = vj.toStdString();
-            if (v == "-inf")
+            if (v.rfind("-inf", 0) == 0)
                 return 0.f;
 
             float r{0.f};
