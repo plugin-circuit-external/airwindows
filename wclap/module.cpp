@@ -35,7 +35,11 @@ struct Page final : wclap_juce::PageExtension
             auto& processor = static_cast<AWConsolidatedAudioProcessor&> (p);
             processor.pushResetTypeFromUI (AirwinRegistry::nameToIndex.at (choice.name));
             lastChoice = choice.count;
-            answerWanted = pageEditedState = true;
+            pageEditedState = true;
+        }
+        else if (type == kChosen)
+        {
+            answerWanted = true;
         }
     }
 

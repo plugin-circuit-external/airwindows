@@ -42,6 +42,7 @@ struct App
 
     uint32_t numResetsSeen = 0; // the processor's numResetsFromUI that the module knows, or that a state made obsolete
     uint32_t numChoices = 0;
+    bool stateCrossed = false;  // a state came after the last choice was sent
 
     int lastWidth = 0, lastHeight = 0;
     double pixelRatio = 1.0, startTime = -1.0;
@@ -92,14 +93,19 @@ void sendFiles()
     app->favorites.sendChanges (sender (kFavorites), 1 << 20);
 }
 
-/** Before the bridge sends the new effect's values. Also if the user has chosen the same effect again: that clears its memory. */
-void sendEffect()
+/** Before the bridge sends the new effect's values, kChosen follows them. True if the user has chosen an effect, also if it is
+    the same again: that clears its memory. */
+bool sendEffect()
 {
     if (const auto now = app->processor->numResetsFromUI; std::exchange (app->numResetsSeen, now) != now)
     {
+        app->stateCrossed = false;
         const auto frame = write ({ ++app->numChoices, getEffect (*app->processor) });
         app->bridge->sendPluginFrame (kEffect, frame.data(), frame.size());
+        return true;
     }
+
+    return false;
 }
 
 void receiveFrame (juce::uint8 type, const juce::uint8* payload, size_t size)
@@ -130,7 +136,7 @@ void receiveFrame (juce::uint8 type, const juce::uint8* payload, size_t size)
     }
     else if (Choice choice; type == kEffectIs && read (payload, size, choice))
     {
-        if (choice.count == app->numChoices && choice.name != getEffect (*app->processor))
+        if (choice.count == app->numChoices && (app->stateCrossed || choice.name != getEffect (*app->processor)))
             app->bridge->sendPluginFrame (kResync, nullptr, 0);
     }
 }
@@ -160,7 +166,11 @@ EMSCRIPTEN_KEEPALIVE int wclap_ui_init (double pixelRatio)
     app->processor = std::make_unique<AWConsolidatedAudioProcessor>();
     app->bridge = std::make_unique<juce::webclap::ProcessorBridge> (*app->processor, sendToHost);
     app->bridge->onPluginFrame = receiveFrame;
-    app->bridge->onRemoteState = [] { app->numResetsSeen = app->processor->numResetsFromUI; };
+    app->bridge->onRemoteState = []
+    {
+        app->numResetsSeen = app->processor->numResetsFromUI;
+        app->stateCrossed = true;
+    };
     app->bridge->sendHello();
     return 1;
 }
@@ -181,14 +191,19 @@ EMSCRIPTEN_KEEPALIVE int wclap_ui_frame (double timeMs)
 
     const auto changed = juce::webclap::tick (timeMs);
 
+    auto chosen = false;
+
     if (app->editor != nullptr)
     {
         followSize();
         sendFiles();
-        sendEffect();
+        chosen = sendEffect();
     }
 
     app->bridge->flush();
+
+    if (chosen)
+        app->bridge->sendPluginFrame (kChosen, nullptr, 0);
 
     return changed ? (int) juce::webclap::getDirtyRects().size() : 0;
 }

@@ -7,8 +7,10 @@
         favorites   both           the same for the file of the favourites
         ready       module -> UI   empty, when a page opens, after the files
         effect      UI -> module   u32 count, name: the user has chosen an effect. Both sides then set its defaults themselves
-        effectIs    module -> UI   u32 count, name: the effect the module has after the page's choice number `count`
-        resync      UI -> module   empty, if that isn't the effect the page shows: a state loaded by the host crossed the choice
+        chosen      UI -> module   empty, after the values that belong to the choice
+        effectIs    module -> UI   u32 count, name: the answer to that, the effect the module has after choice number `count`
+        resync      UI -> module   empty, if that isn't the effect the page shows, or a state came since the choice: a state loaded by
+                                   the host crossed it or its values. Only the answer to a choice leads to this, so it can't repeat itself
         state       module -> UI   the state, in answer to resync
 
     Everything here runs on the main thread.
@@ -36,7 +38,8 @@ enum Frame : uint8_t
     kEffect,
     kEffectIs,
     kResync,
-    kState
+    kState,
+    kChosen
 };
 
 struct Choice
