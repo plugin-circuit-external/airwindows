@@ -14,7 +14,8 @@ Tried by script in the kit's test page, in Chromium, WebKit and Firefox:
 - favourites, colour scheme, documentation font, hiding the documentation, the manual's link. Settings and favourites are kept in
   the same files as the original's
 - loading a state with the editor open, also while choosing effects quickly: the editor and the module end with the same effect
-- with the audio halted after playing: the same, and reopening the editor
+- with the audio halted after playing: choosing an effect, which gives the host the new names at once, knobs, loading a state, and
+  reopening the editor
 
 The editor was compared with pictures of the unchanged original, drawn natively. All parts are there.
 
@@ -26,7 +27,8 @@ more than -100 dB, in 9 effects:
 
 - Noise, DubSub, VoiceOfTheStarship and Ditherbox: their noise generators overflow signed integers, which C++ doesn't define, so
   that the result depends on the compiler. Here they wrap around. It is another sequence of noise. The level is the same within
-  0.1 dB, except in VoiceOfTheStarship, whose noise is a random walk
+  0.1 dB, except in VoiceOfTheStarship, whose noise is a random walk: there it
+  is up to 4.8 dB different within the second
 - CloudCoat, Pressure5, Isolator2 and Capacitor: another maths library, and very small numbers are not rounded to zero
 - kChamberAR: a compressor in its feedback amplifies rounding
 
@@ -46,7 +48,6 @@ Against the original built with the same maths library and the same rules, all r
 
 ## What doesn't
 
-- The parameters' names in the host change at the next block, so not while the audio is halted.
 - "Follow System Settings" is always dark.
 - As in the original, a search that was left without a choice is not selected the next time: delete the old text first.
 - Screen readers can't read the editor, it is a canvas.
