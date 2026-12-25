@@ -11,6 +11,8 @@
 #define AIRWIN_CONSOLIDATED_AIRWINBASE_H
 
 #include <cstdint>
+#include <cstdlib>
+#include <new>
 #include <cassert>
 #include <cstring>
 #include <stdio.h>
@@ -29,6 +31,16 @@ struct AirwinConsolidatedBase
 {
     AirwinConsolidatedBase(audioMasterCallback m, int, int) {}
     virtual ~AirwinConsolidatedBase() = default;
+
+    // Some effects don't initialise all of their members. Mostly these find fresh memory from the system,
+    // which is zero, but memory that was used before gives them noise or worse.
+    static void *operator new(size_t size)
+    {
+        if (auto *p = std::calloc(1, size))
+            return p;
+        throw std::bad_alloc();
+    }
+    static void operator delete(void *p) { std::free(p); }
 
     static float defaultSampleRate;
     float sampleRate{defaultSampleRate};

@@ -1,7 +1,9 @@
 #include <type_traits>
 
 #include "AWConsolidatedProcessor.h"
+#if !AWCONSOLIDATED_HEADLESS
 #include "AWConsolidatedEditor.h"
+#endif
 #include "AirwinRegistry.h"
 
 #if LINUX
@@ -93,7 +95,11 @@ AWConsolidatedAudioProcessor::AWConsolidatedAudioProcessor()
 #endif
 }
 
-AWConsolidatedAudioProcessor::~AWConsolidatedAudioProcessor() {}
+AWConsolidatedAudioProcessor::~AWConsolidatedAudioProcessor()
+{
+    delete nextProcessor.exchange(nullptr);
+    delete retiredProcessor.exchange(nullptr);
+}
 
 //==============================================================================
 const juce::String AWConsolidatedAudioProcessor::getName() const { return JucePlugin_Name; }
@@ -153,6 +159,8 @@ void AWConsolidatedAudioProcessor::changeProgramName(int index, const juce::Stri
 void AWConsolidatedAudioProcessor::prepareToPlay(double sr, int samplesPerBlock)
 {
     AirwinConsolidatedBase::defaultSampleRate = sr;
+    delete retiredProcessor.exchange(nullptr);
+    takeNextProcessor();
     if (awProcessor)
         awProcessor->setSampleRate(sr);
     isPlaying = true;
@@ -200,14 +208,7 @@ template <typename T> void AWConsolidatedAudioProcessor::processBlockT(juce::Aud
         return;
     }
 
-    ResetTypeMsg item;
-    while (resetType.pop(item))
-    {
-        if (item.type == -1)
-        {
-            setAWProcessorTo(item.toIndex, false);
-        }
-    }
+    takeNextProcessor();
 
     if (!awProcessor)
     {
@@ -313,8 +314,12 @@ bool AWConsolidatedAudioProcessor::hasEditor() const
 
 juce::AudioProcessorEditor *AWConsolidatedAudioProcessor::createEditor()
 {
+#if AWCONSOLIDATED_HEADLESS
+    return nullptr;
+#else
     rebuildUI = true;
     return new AWConsolidatedAudioProcessorEditor(*this);
+#endif
 }
 
 void AWConsolidatedAudioProcessor::parameterValueChanged(int parameterIndex, float newValue)
@@ -322,16 +327,31 @@ void AWConsolidatedAudioProcessor::parameterValueChanged(int parameterIndex, flo
     refreshUI = true;
 }
 
+void AWConsolidatedAudioProcessor::takeNextProcessor()
+{
+    if (retiredProcessor.load() != nullptr)
+        return;
+
+    if (auto *next = nextProcessor.exchange(nullptr))
+    {
+        retiredProcessor.store(awProcessor.release());
+        awProcessor.reset(next);
+    }
+}
+
 void AWConsolidatedAudioProcessor::setAWProcessorTo(int registryIndex, bool initDisplay)
 {
     curentProcessorIndex = registryIndex;
     auto rg = AirwinRegistry::registry[registryIndex];
 
-    awProcessor = rg.generator();
-    if (awProcessor)
+    auto next = rg.generator();
+    if (next)
     {
-        awProcessor->setSampleRate(getSampleRate());
+        next->setSampleRate(getSampleRate());
     }
+    // In this order: once the retired one is gone, the audio thread can take the next one
+    delete nextProcessor.exchange(next.release());
+    delete retiredProcessor.exchange(nullptr);
 
     if (initDisplay)
     {

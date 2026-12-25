@@ -699,7 +699,10 @@ struct Picker : public juce::Component, public juce::TextEditor::Listener
     void textEditorReturnKeyPressed(juce::TextEditor &editor) override
     {
         if (listBoxModel->entries.empty())
+        {
             dismissTE();
+            return;
+        }
         selectTE(listBoxModel->entries[0]);
     }
 

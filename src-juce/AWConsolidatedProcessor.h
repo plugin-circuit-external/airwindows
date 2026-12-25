@@ -31,44 +31,6 @@ struct LP
 #define LOCK(x) std::lock_guard<std::mutex> g(x);
 #endif
 
-template <typename T, int Capacity = 4096> class LockFreeQueue
-{
-  public:
-    LockFreeQueue() : fifo(Capacity) {}
-
-    void push(const T &item)
-    {
-        int start1, size1, start2, size2;
-        fifo.prepareToWrite(1, start1, size1, start2, size2);
-
-        if (size1 > 0)
-        {
-            buffer[start1] = item;
-        }
-
-        fifo.finishedWrite(size1);
-    }
-
-    bool pop(T &item)
-    {
-        int start1, size1, start2, size2;
-        fifo.prepareToRead(1, start1, size1, start2, size2);
-
-        if (size1 > 0)
-        {
-            item = buffer[start1];
-        }
-
-        fifo.finishedRead(size1);
-
-        return size1 > 0;
-    }
-
-  private:
-    juce::AbstractFifo fifo;
-    std::array<T, Capacity> buffer;
-};
-
 //==============================================================================
 /**
  */
@@ -122,14 +84,6 @@ class AWConsolidatedAudioProcessor : public juce::AudioProcessor,
     void parameterGestureChanged(int parameterIndex, bool isStarting) override {}
     void handleAsyncUpdate() override {}
 
-    struct ResetTypeMsg
-    {
-        int type; // -1 for type, otherwise param
-        int32_t toIndex;
-        float value;
-    };
-    LockFreeQueue<ResetTypeMsg> resetType;
-
     // Call this from the UI thread only
     void pushResetTypeFromUI(int32_t index)
     {
@@ -141,15 +95,7 @@ class AWConsolidatedAudioProcessor : public juce::AudioProcessor,
         }
         setupParamDisplaysFromDisplayProcessor(index);
 
-        if (isPlaying)
-        {
-            curentProcessorIndex = index;
-            resetType.push({-1, index, 0.f});
-        }
-        else
-        {
-            setAWProcessorTo(index, false);
-        }
+        setAWProcessorTo(index, false);
 
         refreshUI = true;
 #if USE_JUCE_PROGRAMS
@@ -239,7 +185,9 @@ class AWConsolidatedAudioProcessor : public juce::AudioProcessor,
             if (v == "-inf")
                 return 0.f;
 
-            auto r = std::stof(std::string(v));
+            float r{0.f};
+            if (!string2float(v.c_str(), r))
+                return get();
             auto db = pow(10.f, r / 20);
             auto lv = std::cbrt(db / maxLev);
             if (lv < 0 || lv > 1)
@@ -280,7 +228,12 @@ class AWConsolidatedAudioProcessor : public juce::AudioProcessor,
 
     void setAWProcessorTo(int registryIndex, bool initDisplay);
 
+    // awProcessor belongs to the audio thread. The main thread makes and deletes the effects: a new one
+    // waits in nextProcessor until the audio thread takes it, the old one then in retiredProcessor.
     std::unique_ptr<AirwinConsolidatedBase> awProcessor, awDisplayProcessor;
+    std::atomic<AirwinConsolidatedBase *> nextProcessor{nullptr}, retiredProcessor{nullptr};
+    void takeNextProcessor();
+
     std::mutex displayProcessorMutex;
     int nProcessorParams{0};
     std::atomic<int> curentProcessorIndex{0};
